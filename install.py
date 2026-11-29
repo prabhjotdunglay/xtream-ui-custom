@@ -683,6 +683,9 @@ def configure():
     # This is the stock cache-refresh cadence; setup_cache.php is cheap and idempotent (it only
     # rewrites a cache file when its md5 changed).
     if not "setup_cache.php" in rCrontab: os.system('echo "* * * * * xtreamcodes /home/xtreamcodes/iptv_xtream_codes/php/bin/php /home/xtreamcodes/iptv_xtream_codes/crons/setup_cache.php > /dev/null 2>&1" >> /etc/crontab')
+    # Telegram server alerts (BUILD_NOTES section 34). Every minute; it does nothing until "Telegram server alerts"
+    # is switched on in Settings, so adding the line changes nothing by itself.
+    if not "gtb_alerts.php" in rCrontab: os.system('echo "* * * * * xtreamcodes /home/xtreamcodes/iptv_xtream_codes/php/bin/php /home/xtreamcodes/iptv_xtream_codes/crons/gtb_alerts.php > /dev/null 2>&1" >> /etc/crontab')
 
 def updateGeoLite():
     # The shipped GeoLite2.mmdb is old; fetch the current one from MaxMind in the

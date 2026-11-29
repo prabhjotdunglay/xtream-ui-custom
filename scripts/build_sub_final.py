@@ -21,8 +21,13 @@
 #     exact-match patches applied to the bytes that go into the zip; the build
 #     fails if any patch does not match exactly once
 #
+# Round 34 (Telegram v2): crons/gtb_alerts.php and crons/gtb_telegram.php are our own files, not part of the znuff
+# payload. They are copied from the main panel BASE (optional 5th argument) into the zip, unpatched.
+# The znuff crons/setup_cache.php on an LB is a small stub with no per-stream _cache_properties loop, so the
+# round 35 write-if-changed change applies to the main panel only and there is no patch for it here.
+#
 # Usage:
-#   python3 scripts/build_sub_final.py <lbznuff_dir> <our_config_py> <our_geolite> <out_zip>
+#   python3 scripts/build_sub_final.py <lbznuff_dir> <our_config_py> <our_geolite> <out_zip> [<main_base_dir>]
 import os
 import sys
 import zipfile
@@ -173,6 +178,8 @@ DECODER_DAMAGE_PATCHES = [
 ]
 
 
+# Our own files added to the LB payload, taken from <main_base_dir> (the main panel BASE).
+EXTRA_FILES_FROM_BASE = ["crons/gtb_alerts.php", "crons/gtb_telegram.php"]
 PATCHED_FILES = set(p[0] for p in DECODER_DAMAGE_PATCHES)
 
 
@@ -207,7 +214,7 @@ def should_skip(rel_path, is_dir_entry):
     return False
 
 
-def build(lbznuff_root, our_config_py, our_geolite, out_zip):
+def build(lbznuff_root, our_config_py, our_geolite, out_zip, base_dir=None):
     src_root = os.path.join(lbznuff_root, "iptv_xtream_codes")
     if not os.path.isdir(src_root):
         raise SystemExit("not found: %s" % src_root)
@@ -247,6 +254,11 @@ def build(lbznuff_root, our_config_py, our_geolite, out_zip):
             zf.writestr(zi, fh.read())
         # our own GeoLite2.mmdb, replacing the 0-byte placeholder
         zf.write(our_geolite, os.path.join("iptv_xtream_codes", "GeoLite2.mmdb"))
+        # our own alert cron and its Telegram helper (round 34)
+        for rel in EXTRA_FILES_FROM_BASE:
+            if not base_dir or not os.path.isfile(os.path.join(base_dir, rel)):
+                raise SystemExit("missing %s: pass the main panel BASE dir as the 5th argument" % rel)
+            zf.write(os.path.join(base_dir, rel), os.path.join("iptv_xtream_codes", rel))
 
     if len(applied) != len(DECODER_DAMAGE_PATCHES):
         missing = [DECODER_DAMAGE_PATCHES[i][0] + " [" + DECODER_DAMAGE_PATCHES[i][1] + "]"
@@ -263,7 +275,7 @@ def build(lbznuff_root, our_config_py, our_geolite, out_zip):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 5:
-        print("usage: build_sub_final.py <lbznuff_dir> <our_config_py> <our_geolite> <out_zip>")
+    if len(sys.argv) not in (5, 6):
+        print("usage: build_sub_final.py <lbznuff_dir> <our_config_py> <our_geolite> <out_zip> [<main_base_dir>]")
         sys.exit(1)
-    build(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4])
+    build(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5] if len(sys.argv) == 6 else None)

@@ -262,7 +262,7 @@ install_cron() {
     green "Installing xtreamcodes crontab"
     local tmp_cron
     tmp_cron="$(mktemp)"
-    for job in live_checker offline_cons servers_checker setup_cache stream_errors tmp_del users_checker vod_checker; do
+    for job in live_checker offline_cons servers_checker setup_cache stream_errors tmp_del users_checker vod_checker gtb_alerts; do
         echo "* * * * * $XC_BASE/php/bin/php $XC_BASE/crons/${job}.php >/dev/null 2>&1" >> "$tmp_cron"
     done
     crontab -u xtreamcodes "$tmp_cron"
