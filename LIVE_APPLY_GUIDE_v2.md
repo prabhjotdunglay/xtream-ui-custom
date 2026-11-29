@@ -62,8 +62,8 @@ cd /tmp/gtbv2 && sha256sum *.php
 Compare with this list. Every line must match. If one differs, stop and re-copy.
 ```
 dd2735af10d0e924ed432c4fa988272fdb6593060001702faddd3a69f0ae571c  functions.php
-df6e931f743ea019935fd5e5eca14bc5582dd929a3eac503c4826a2e8160775e  settings.php
-fe7b1935b5841c922ede0642aec6a1a7dd12090cc8f394b175beb7c6f3a8bea5  gtb_alerts.php
+7c15e3ca4ee298aa4520a7a6278412e3eab4f716fd2128d2575b622747a90a26  settings.php
+125da15077e21c8a045b3c00bc31a9eedc0e329ff5a64350d5ced1793800245a  gtb_alerts.php
 57c39f601a984e2eecbad53342cb4cf57fecf183d0cae1743b09ec911fc848d9  gtb_telegram.php
 171a060f63b733abee80e2542d17920f2ecdcf730bcf71c9e028385b6b809649  setup_cache.php
 dfe46144c4f2e4a840171a9c2dcf237931a41c99714a9ed6db6947439627b0bd  gtb_main_watch.php
@@ -95,13 +95,13 @@ Six lines saying "No syntax errors". `tools/gtb_main_watch.php` is only a copy f
 ## 5. Check the panel right away
 Open the panel, log in, open Settings. Settings must load. Click the Community tab: it now has an "Alerts and monitoring" card. If a page is blank, roll back (step 15) and tell us.
 
-## 6. Settings: token, chat id, dry run
+## 6. Settings: token, chat id
 1. Settings, Telegram section.
 2. Paste the bot token (from @BotFather). It is shown masked after saving. Leave it empty later to keep it.
 3. Chat id: your chat or group id.
-4. Tick "Telegram server alerts" and tick "Dry run (log only)".
+4. Tick "Telegram server alerts". Alerts go live as soon as this box is ticked and the cron (step 7) runs.
 5. Save.
-6. Click "Send test message". This one is a real message even in dry run. You should see it in Telegram.
+6. Click "Send test message". It is a real message. You should see it in Telegram.
 
 ## 7. Cron on the main
 ```
@@ -129,7 +129,7 @@ On the LB:
 ```
 D=/home/xtreamcodes/iptv_xtream_codes; cd /tmp/gtbv2 && sha256sum *.php
 ```
-Expected: gtb_alerts.php `fe7b1935b5841c922ede0642aec6a1a7dd12090cc8f394b175beb7c6f3a8bea5`, gtb_telegram.php `57c39f601a984e2eecbad53342cb4cf57fecf183d0cae1743b09ec911fc848d9`.
+Expected: gtb_alerts.php `125da15077e21c8a045b3c00bc31a9eedc0e329ff5a64350d5ced1793800245a`, gtb_telegram.php `57c39f601a984e2eecbad53342cb4cf57fecf183d0cae1743b09ec911fc848d9`.
 ```
 cp gtb_alerts.php gtb_telegram.php $D/crons/
 ```
@@ -172,28 +172,31 @@ Must show `-rw-------`.
 - If the list is empty, nothing is sent.
 - The LB that sent also sends the "reachable again" message. Main-mode alerts for "LB offline" come from the main, once per event.
 
-## 10. Dry-run check
-Main (dry run still ticked):
+## 10. Dry-run check (command line)
+On the main, send nothing, only print what would happen:
+```
+sudo -u xtreamcodes $D/php/bin/php $D/crons/gtb_alerts.php --dry-run --verbose
+```
+This uses its own `_dry` state file and writes to `$D/tmp/gtb_alerts_dryrun.log`. Nothing should be logged there while everything is healthy.
 ```
 tail -n 5 $D/tmp/gtb_alerts_dryrun.log
-```
-Nothing should appear while everything is healthy. Time the catalogue cache again:
+``` Time the catalogue cache again:
 ```
 time sudo -u xtreamcodes $D/php/bin/php $D/crons/setup_cache.php
 ```
 Run it twice and compare the second time with your note from step 4. If it is not faster, you can roll it back (step 15): it is a separate file and alerts do not depend on it.
 
 ## 11. Simulate trouble safely (do NOT stop the real main)
-Do it on ONE LB (LB1). The rule drops only the traffic from that LB to the main, so your SSH session stays up. It also stops that LB's reports to main, so the main will list it as offline after about 6 minutes. Keep the test short and always remove the rule.
-On the LB (dry run must be ticked):
+Do it on ONE LB (LB1). The rule drops only the traffic from that LB to the main, so your SSH session stays up. It also stops that LB's reports to main, so the main will list it as offline after about 6 minutes. Alerts are live, so keep the test under 2 minutes (the live cron needs 3 misses to send) and always remove the rule.
+On the LB:
 ```
 iptables -I OUTPUT -d MAIN_IP -j DROP
 ```
-Run the check every minute (or wait for cron):
+Run the dry check 3 times, one right after the other:
 ```
-sudo -u xtreamcodes $D/php/bin/php $D/crons/gtb_alerts.php --verbose
+sudo -u xtreamcodes $D/php/bin/php $D/crons/gtb_alerts.php --dry-run --verbose
 ```
-Rank 0 LB: after 3 runs the dry log (`$D/tmp/gtb_alerts_dryrun.log`) shows "MAIN DOWN, seen from LB ...". A rank 1 LB: first message after 6 runs, saying BACKUP.
+Rank 0 LB: after 3 runs the dry log (`$D/tmp/gtb_alerts_dryrun.log`) shows "MAIN DOWN, seen from LB ...". A rank 1 LB: first message after 6 runs, saying BACKUP (run it 6 times, then remove the rule quickly).
 Remove the rule at once:
 ```
 iptables -D OUTPUT -d MAIN_IP -j DROP
@@ -201,11 +204,11 @@ iptables -D OUTPUT -d MAIN_IP -j DROP
 ```
 iptables -S OUTPUT | grep -c MAIN_IP
 ```
-Must print 0. After the next run the log shows "Main is reachable again" (from the LB that sent). If the blocked time was over about 9 minutes, the main's own log also shows an "OFFLINE" line for that LB, and "back online" after the rule is gone.
+Must print 0. After the next dry run the log shows "Main is reachable again" (from the LB that sent). If the blocked time was over about 9 minutes, the main's own log also shows an "OFFLINE" line for that LB, and "back online" after the rule is gone.
 Delete test leftovers if you like: `rm $D/tmp/gtb_alert_lb_state_dry.json`.
 
 ## 12. Going live
-Settings, untick "Dry run", Save. Press "Send test message" once more. From now on real messages go out.
+There is no dry-run switch in Settings. Alerts are live as soon as "Telegram server alerts" is ticked and the cron runs. Test first with "Send test message" and with `gtb_alerts.php --dry-run --verbose` (steps 10 and 11).
 Keep the cron lines. Reverse: untick "Telegram server alerts" and Save. Everything goes silent again.
 
 ## 13. Main with no LB
@@ -257,8 +260,21 @@ cp -p /root/gtbv2-backup-T/setup_cache.php $D/crons/setup_cache.php
 ```
 Alerts off completely: `rm $D/crons/gtb_alerts.php $D/crons/gtb_telegram.php $D/tools/gtb_main_watch.php`, and remove the `gtb_alerts` line from `/etc/crontab` (`nano /etc/crontab`). Rolling back `functions.php` brings the old in-page sender back.
 LB: `rm $D/crons/gtb_alerts.php $D/crons/gtb_telegram.php`, then `crontab -u xtreamcodes -e` and delete the line. `rm $D/tmp/gtb_alerts_tg.json` removes the cached token.
-The new settings rows (`telegram_alerts_enabled`, `telegram_alert_dryrun`) are harmless and can stay.
+The settings row `telegram_alerts_enabled` is harmless and can stay. An old `telegram_alert_dryrun` row (if one was saved earlier) is no longer used; the cron ignores it.
 
 ## 16. After this
 - Re-upload `main_FINAL.zip`, `sub_FINAL.zip` and `sub_FINAL.zip.sha256` to the v1 GitHub release (the files in your folder are the new ones).
 - The panel's built-in Update button does not see this change (no version bump, you update by copying). Delete the temporary folder: `rm -r /tmp/gtbv2`.
+## 17. Update: Dry run button and mass edit "Clear EPG" removed (Nov 2026)
+Files: main `admin/settings.php`, `admin/stream_mass.php`, `crons/gtb_alerts.php`, `crons/gtb_telegram.php` (unchanged, no need to copy); each LB `crons/gtb_alerts.php`. Expected sha256: settings.php `7c15e3ca4ee298aa4520a7a6278412e3eab4f716fd2128d2575b622747a90a26`, stream_mass.php `dc7708a0eebaecf13b085582c172f03dcf8f5e485c5ee0981dbaa8cbeec857a9`, gtb_alerts.php `125da15077e21c8a045b3c00bc31a9eedc0e329ff5a64350d5ced1793800245a`.
+Main (files in /tmp/gtbv2, back up the two admin files first):
+```
+cp -p $D/admin/settings.php $D/admin/stream_mass.php $D/crons/gtb_alerts.php /root/
+```
+```
+cp settings.php stream_mass.php $D/admin/ && cp gtb_alerts.php $D/crons/
+```
+```
+chown xtreamcodes:xtreamcodes $D/admin/settings.php $D/admin/stream_mass.php $D/crons/gtb_alerts.php
+```
+LB: `cp gtb_alerts.php $D/crons/`, then `chown root:root` and `chmod 644` on it, as in step 8.
