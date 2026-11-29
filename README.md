@@ -27,5 +27,8 @@ sudo -u xtreamcodes python3 /tmp/vod_heal.py
 7. sudo -u xtreamcodes python3 /tmp/vod_heal.py --remove-orphans --apply
 
 
+To Setup telegram:
+Open @botfather create a server name and copy api and paste in Token Telegram. Then sent /start and Hi message on bot. After that get Chat ID Telegram from https://api.telegram.org/botX:X/getUpdates paste it in Chat ID Telegram and enable teleram server alert in panel.
+
 
 
