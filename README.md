@@ -18,13 +18,15 @@ python3 series_dedupe.py
 
 ON LB
 
-3. cd /tmp && wget -O vod_heal.py "https://raw.githubusercontent.com/prabhjotdunglay/xtream-ui-custom/vod-heal/vod_heal.py?nocache=$(date +%s)"
-python3 vod_heal.py --version | head -1
-sudo -u xtreamcodes python3 /tmp/vod_heal.py
-
-5. sudo -u xtreamcodes python3 /tmp/vod_heal.py --apply
-6. sudo -u xtreamcodes python3 /tmp/vod_heal.py --remove-orphans
-7. sudo -u xtreamcodes python3 /tmp/vod_heal.py --remove-orphans --apply
+3. cd /tmp
+4. wget -O vod_heal.py "https://raw.githubusercontent.com/prabhjotdunglay/xtream-ui-custom/vod-heal/vod_heal.py?nocache=$(date +%s)"
+5. python3 vod_heal.py --version | head -1
+6. sudo -u xtreamcodes python3 /tmp/vod_heal.py
+7. sudo -u xtreamcodes python3 /tmp/vod_heal.py --apply
+8. sudo -u xtreamcodes /home/xtreamcodes/iptv_xtream_codes/php/bin/php /home/xtreamcodes/iptv_xtream_codes/crons/vod_checker.php
+9. sudo -u xtreamcodes python3 /tmp/vod_heal.py --apply
+10. sudo -u xtreamcodes python3 /tmp/vod_heal.py --remove-orphans
+11. sudo -u xtreamcodes python3 /tmp/vod_heal.py --remove-orphans --apply
 
 
 To Setup telegram:
