@@ -33,4 +33,14 @@ To Setup telegram:
 Open @botfather create a server name and copy api and paste in Token Telegram. Then sent /start and Hi message on bot. After that get Chat ID Telegram from https://api.telegram.org/botX:X/getUpdates paste it in Chat ID Telegram and enable teleram server alert in panel.
 
 
+Cron restart channels not updating:
+1. systemctl reset-failed cron.service 
+2. systemctl start cron
+
+To check if cron working. 
+1. systemctl is-active cron
+2. systemctl status cron --no-pager | head -5
+
+pgrep -a cron
+One /usr/sbin/cron -f -P is normal. The uppercase /usr/sbin/CRON lines are its per-job children and come and go.
 
